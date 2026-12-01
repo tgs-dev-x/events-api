@@ -2,11 +2,11 @@
 using EventsApi.Data.Repositories;
 using EventsApi.Mappers;
 using EventsApi.Services;
-using EventsApi.Validation;
+using FluentValidation;
 
 namespace EventsApi.Extensions;
 
-public static class ServiceCollectionExtensions
+internal static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddApplicationService(this IServiceCollection services)
     {
@@ -27,7 +27,11 @@ public static class ServiceCollectionExtensions
 
     public static IServiceCollection AddModelValidation(this IServiceCollection services)
     {
-        services.AddScoped<IModelValidator, DataAnnotationsModelValidator>();
+        //services.AddScoped<IModelValidator, DataAnnotationsModelValidator>();
+        services.AddValidatorsFromAssembly(
+            typeof(ServiceCollectionExtensions).Assembly,
+            includeInternalTypes: true
+        );
         return services;
     }
 }

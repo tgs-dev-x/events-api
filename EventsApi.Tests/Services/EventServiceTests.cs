@@ -25,7 +25,7 @@ public class EventServiceTests
     {
         _service = new EventService(new EventMapper(),
             _repository,
-            new DataAnnotationsModelValidator(),
+            new EventSaveDtoValidator(),
             new BookingSynchronization());
     }
 

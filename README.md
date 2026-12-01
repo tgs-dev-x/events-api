@@ -1,19 +1,20 @@
 # Events API
 
-REST API для управления мероприятиями на ASP.NET Core (.NET 10).
+REST API для управления мероприятиями на ASP.NET Core (.NET 11).
 
 ## Стек
 
-- .NET 10 / ASP.NET Core Web API
+- .NET 11 / ASP.NET Core Web API
 - Swagger (OpenAPI)
 - Mapperly для маппинга DTO ↔ модель
-- xUnit + FluentAssertions + NSubstitute для тестов
+- FluentValidation для проверки входных DTO на уровне сервисов
+- xUnit v3 + FluentAssertions + NSubstitute для тестов
 - In-memory хранилище
 - `BackgroundService` для отложенной обработки бронирований
 
 ## Требования
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download)
 
 ## Сборка и запуск
 
@@ -294,7 +295,7 @@ GET /events?sort=Title:asc&sort=StartAt:desc
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
   "title": "Ошибка валидации",
   "status": 400,
-  "detail": "Ошибка валидации входных данных.",
+  "detail": "Ошибка валидации входных данных",
   "instance": "/events",
   "errors": {
     "Title": ["Title обязателен"],
@@ -352,7 +353,10 @@ GET /events?sort=Title:asc&sort=StartAt:desc
 
 ## Тесты
 
-Проект покрыт юнит-тестами (xUnit + FluentAssertions + NSubstitute).
+Юнит-тесты используют xUnit v3, FluentAssertions и NSubstitute.
+Раннер Microsoft.Testing.Platform задан в корневом `global.json`.
+
+Запуск из корня репозитория:
 
 ```bash
 dotnet test

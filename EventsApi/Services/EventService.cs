@@ -3,10 +3,11 @@ using EventsApi.Common.Sorting;
 using EventsApi.Data.Repositories;
 using EventsApi.Dtos;
 using EventsApi.Exceptions;
+using EventsApi.Extensions;
 using EventsApi.Filtering;
 using EventsApi.Mappers;
 using EventsApi.Models;
-using EventsApi.Validation;
+using FluentValidation;
 
 namespace EventsApi.Services;
 
@@ -14,21 +15,20 @@ public class EventService : IEventService
 {
     private readonly EventMapper _eventMapper;
     private readonly IEventRepository _eventRepository;
-    private readonly IModelValidator _modelValidator;
-
+    private readonly IValidator<EventSaveDto> _saveDtoValidator;
     private readonly BookingSynchronization _synchronization;
 
-    public EventService(EventMapper eventMapper, IEventRepository eventRepository, IModelValidator modelValidator, BookingSynchronization synchronization)
+    public EventService(EventMapper eventMapper, IEventRepository eventRepository, IValidator<EventSaveDto> saveDtoValidator, BookingSynchronization synchronization)
     {
         _eventMapper = eventMapper;
         _eventRepository = eventRepository;
-        _modelValidator = modelValidator;
+        _saveDtoValidator = saveDtoValidator;
         _synchronization = synchronization;
     }
 
     public EventDto Create(EventSaveDto? saveDto)
     {
-        ValidateSaveDtoOrThrow(saveDto);
+        _saveDtoValidator.ValidateOrThrow(saveDto);
 
         var model = _eventMapper.SaveDtoToModel(saveDto);
 
@@ -80,7 +80,7 @@ public class EventService : IEventService
 
     public void Update(Guid id, EventSaveDto? saveDto)
     {
-        ValidateSaveDtoOrThrow(saveDto);
+        _saveDtoValidator.ValidateOrThrow(saveDto);
 
         _synchronization.Gate.Wait();
         try
@@ -88,7 +88,7 @@ public class EventService : IEventService
             var model = _eventRepository.FindById(id)
                 ?? throw new NotFoundException(nameof(Event), id);
 
-            model.ChangeTotalSeats(saveDto!.TotalSeats!.Value);
+            model.ChangeTotalSeats(saveDto.TotalSeats!.Value);
             _eventMapper.SaveDtoToModel(saveDto, model);
             _eventRepository.Update(id, model);
         }
@@ -96,26 +96,5 @@ public class EventService : IEventService
         {
             _synchronization.Gate.Release();
         }
-    }
-
-    private void ValidateSaveDtoOrThrow(EventSaveDto? saveDto)
-    {
-        var errors = _modelValidator.Validate(saveDto);
-
-        if (saveDto is not null)
-        {
-            if (saveDto.EndAt <= saveDto.StartAt)
-                errors.AddError(
-                    nameof(EventSaveDto.EndAt),
-                    $"{nameof(EventSaveDto.EndAt)} должен быть позже {nameof(EventSaveDto.StartAt)}");
-
-            if (saveDto.TotalSeats <= 0)
-                errors.AddError(
-                    nameof(EventSaveDto.TotalSeats),
-                    $"{nameof(EventSaveDto.TotalSeats)} должен быть больше 0");
-        }
-
-        if (errors.HasErrors)
-            throw new DataValidationException(errors);
     }
 }
