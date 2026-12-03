@@ -7,12 +7,12 @@ namespace EventsApi.Services;
 
 public interface IEventService
 {
-    PaginatedResult<EventDto> GetByFilter(EventSearchCriteria criteria,
+    Task<PaginatedResult<EventDto>> GetByFilterAsync(EventSearchCriteria criteria,
         IReadOnlyList<SortOrder<EventSortField>> sorts,
-        PageParameters pageParameters);
-    EventDto GetById(Guid id);
-    EventDto Create(EventSaveDto? saveDto);
-    void Update(Guid id, EventSaveDto? saveDto);
-    void Delete(Guid id);
-
+        PageParameters pageParameters,
+        CancellationToken cancellationToken = default);
+    Task<EventDto> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<EventDto> CreateAsync(EventSaveDto? saveDto, CancellationToken cancellationToken = default);
+    Task UpdateAsync(Guid id, EventSaveDto? saveDto, CancellationToken cancellationToken = default);
+    Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }

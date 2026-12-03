@@ -4,21 +4,26 @@ namespace EventsApi.Models;
 
 public class Event
 {
-    public Guid Id { get; set; }
+    public Guid Id { get; private set; }
     public string Title { get; set; }
     public string? Description { get; set; }
     public DateTime StartAt { get; set; }
     public DateTime EndAt { get; set; }
     public int TotalSeats { get; private set; }
     public int AvailableSeats { get; private set; }
+    public ICollection<Booking> Bookings { get; private set; } = [];
 
-    public Event Clone() => (Event)MemberwiseClone();
+    private Event()
+    {
+        Title = null!;
+    }
 
     public Event(string title, DateTime startAt, DateTime endAt, int totalSeats, string? description = null)
     {
         if (totalSeats <= 0)
             throw new DataValidationException($"{nameof(TotalSeats)} должен быть больше 0");
 
+        Id = Guid.NewGuid();
         Title = title;
         Description = description;
         StartAt = startAt;

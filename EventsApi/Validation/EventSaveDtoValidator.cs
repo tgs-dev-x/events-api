@@ -18,17 +18,24 @@ public sealed class EventSaveDtoValidator : AbstractValidator<EventSaveDto>
             .WithMessage("Description не должен превышать 100 символов");
 
         RuleFor(dto => dto.StartAt)
+            .Cascade(CascadeMode.Stop)
             .NotNull()
-            .WithMessage("StartAt обязателен");
+            .WithMessage("StartAt обязателен")
+            .Must(value => value is { Kind: DateTimeKind.Utc })
+            .WithMessage("StartAt должен быть в UTC");
 
         RuleFor(dto => dto.EndAt)
+            .Cascade(CascadeMode.Stop)
             .NotNull()
-            .WithMessage("EndAt обязателен");
+            .WithMessage("EndAt обязателен")
+            .Must(value => value is { Kind: DateTimeKind.Utc })
+            .WithMessage("EndAt должен быть в UTC");
 
         RuleFor(dto => dto.EndAt)
             .GreaterThan(dto => dto.StartAt)
             .WithMessage("EndAt должен быть позже StartAt")
-            .When(dto => dto.StartAt.HasValue && dto.EndAt.HasValue);
+            .When(dto => dto.StartAt is { Kind: DateTimeKind.Utc }
+                && dto.EndAt is { Kind: DateTimeKind.Utc });
 
         RuleFor(dto => dto.TotalSeats)
             .NotNull()

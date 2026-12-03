@@ -26,12 +26,12 @@ public class EventsController : ControllerBase
     [HttpPost]
     [ProducesResponseType(typeof(EventDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
-    public ActionResult<EventDto> Create([FromBody] EventSaveDto saveDto)
+    public async Task<ActionResult<EventDto>> CreateAsync([FromBody] EventSaveDto saveDto, CancellationToken cancellationToken)
     {
-        var created = _eventService.Create(saveDto);
+        var created = await _eventService.CreateAsync(saveDto, cancellationToken);
 
         return CreatedAtAction(
-            actionName: nameof(GetById),
+            actionName: "GetById",
             routeValues: new { id = created.Id },
             value: created);
     }
@@ -42,9 +42,9 @@ public class EventsController : ControllerBase
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(EventDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public ActionResult<EventDto> GetById(Guid id)
+    public async Task<ActionResult<EventDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        return Ok(_eventService.GetById(id));
+        return Ok(await _eventService.GetByIdAsync(id, cancellationToken));
     }
 
     /// <summary>
@@ -54,9 +54,9 @@ public class EventsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public IActionResult Update(Guid id, [FromBody] EventSaveDto saveDto)
+    public async Task<IActionResult> UpdateAsync(Guid id, [FromBody] EventSaveDto saveDto, CancellationToken cancellationToken)
     {
-        _eventService.Update(id, saveDto);
+        await _eventService.UpdateAsync(id, saveDto, cancellationToken);
         return NoContent();
     }
 
@@ -66,9 +66,9 @@ public class EventsController : ControllerBase
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public IActionResult Delete(Guid id)
+    public async Task<IActionResult> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
-        _eventService.Delete(id);
+        await _eventService.DeleteAsync(id, cancellationToken);
         return NoContent();
     }
 
@@ -85,16 +85,18 @@ public class EventsController : ControllerBase
     /// Если не указано — сортировка по StartAt asc.
     /// </param>
     /// <param name="pageParameters">Параметры пагинации: page, pageSize.</param>
+    /// <param name="cancellationToken"></param>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
-    public ActionResult<PaginatedResult<EventDto>> GetByFilter(
+    public async Task<ActionResult<PaginatedResult<EventDto>>> GetByFilterAsync(
         [FromQuery] EventSearchCriteria criteria,
         [FromQuery] string[]? sort,
-        [FromQuery] PageParameters pageParameters)
+        [FromQuery] PageParameters pageParameters,
+        CancellationToken cancellationToken)
     {
 
         var sortOrder = SortOrderParser.Parse<EventSortField>(sort);
-        return Ok(_eventService.GetByFilter(criteria, sortOrder, pageParameters));
+        return Ok(await _eventService.GetByFilterAsync(criteria, sortOrder, pageParameters, cancellationToken));
     }
 }

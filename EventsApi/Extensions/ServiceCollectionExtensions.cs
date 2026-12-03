@@ -1,5 +1,4 @@
 ﻿using EventsApi.BackgroundServices;
-using EventsApi.Data.Repositories;
 using EventsApi.Mappers;
 using EventsApi.Services;
 using FluentValidation;
@@ -17,8 +16,8 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<EventMapper>();
         services.AddSingleton<BookingMapper>();
 
-        services.AddSingleton<IEventRepository, InMemoryEventRepository>();
-        services.AddSingleton<IBookingRepository, InMemoryBookingRepository>();
+        //services.AddSingleton<IEventRepository, InMemoryEventRepository>();
+        //services.AddSingleton<IBookingRepository, InMemoryBookingRepository>();
 
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IEventService, EventService>();

@@ -2,7 +2,7 @@
 using EventsApi.Exceptions;
 using EventsApi.Filtering;
 
-namespace EventsApi.Tests.Sorting;
+namespace EventsApi.Tests.Common.Sorting;
 
 public class SortOrderParserTests
 {
