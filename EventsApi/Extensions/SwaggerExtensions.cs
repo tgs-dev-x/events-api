@@ -1,6 +1,6 @@
 ﻿namespace EventsApi.Extensions;
 
-public static class SwaggerExtensions
+internal static class SwaggerExtensions
 {
     public static WebApplication UseSwaggerUi(this WebApplication app)
     {

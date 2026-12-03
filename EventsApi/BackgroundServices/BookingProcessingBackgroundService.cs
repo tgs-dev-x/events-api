@@ -1,27 +1,33 @@
-﻿using EventsApi.Data.Repositories;
-using EventsApi.Models;
+﻿using EventsApi.Data;
 using EventsApi.Models.Enums;
 using EventsApi.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace EventsApi.BackgroundServices;
 
 public class BookingProcessingBackgroundService : BackgroundService
 {
-    private static readonly TimeSpan ProcessingDelay = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
+    private readonly TimeSpan _processingDelay;
+    private readonly TimeSpan _pollInterval;
 
-    private readonly IBookingRepository _bookingRepository;
-    private readonly IEventRepository _eventRepository;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<BookingProcessingBackgroundService> _logger;
 
     private readonly BookingSynchronization _synchronization;
 
-    public BookingProcessingBackgroundService(IBookingRepository bookingRepository, IEventRepository eventRepository, ILogger<BookingProcessingBackgroundService> logger, BookingSynchronization synchronization)
+    public BookingProcessingBackgroundService(
+        IServiceScopeFactory scopeFactory,
+        ILogger<BookingProcessingBackgroundService> logger,
+        BookingSynchronization synchronization,
+        TimeSpan? processingDelay = null,
+        TimeSpan? pollInterval = null)
     {
-        _bookingRepository = bookingRepository;
-        _eventRepository = eventRepository;
+        _scopeFactory = scopeFactory;
         _logger = logger;
         _synchronization = synchronization;
+
+        _processingDelay = processingDelay ?? TimeSpan.FromSeconds(2);
+        _pollInterval = pollInterval ?? TimeSpan.FromSeconds(1);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -45,7 +51,7 @@ public class BookingProcessingBackgroundService : BackgroundService
 
             try
             {
-                await Task.Delay(PollInterval, stoppingToken);
+                await Task.Delay(_pollInterval, stoppingToken);
             }
             catch (OperationCanceledException)
             {
@@ -58,67 +64,85 @@ public class BookingProcessingBackgroundService : BackgroundService
 
     private async Task ProcessPendingBookingsAsync(CancellationToken stoppingToken)
     {
-        var pendingBookings = _bookingRepository.FindByPendingStatus();
-        if (pendingBookings.Count == 0)
+        List<Guid> pendingIds;
+
+        await using (var scope = _scopeFactory.CreateAsyncScope())
+        {
+            var dbContext = scope.ServiceProvider
+               .GetRequiredService<AppDbContext>();
+
+            pendingIds = await dbContext.Bookings
+                .Where(b => b.Status == BookingStatus.Pending)
+                .Select(b => b.Id)
+                .ToListAsync(stoppingToken);
+        }
+
+
+        if (pendingIds.Count == 0)
             return;
 
-        _logger.LogInformation("Processing {Count} pending bookings", pendingBookings.Count);
+        _logger.LogInformation("Processing {Count} pending bookings", pendingIds.Count);
 
-        var tasks = pendingBookings
-            .Select(booking => ProcessBookingAsync(booking, stoppingToken));
+        var tasks = pendingIds
+            .Select(id => ProcessBookingAsync(id, stoppingToken));
         await Task.WhenAll(tasks);
     }
 
-    private async Task ProcessBookingAsync(Booking booking, CancellationToken stoppingToken)
+    private async Task ProcessBookingAsync(Guid bookingId, CancellationToken stoppingToken)
     {
-        _logger.LogInformation("Starting process booking with id: {id}", booking.Id);
+        _logger.LogInformation("Starting process booking with id: {id}", bookingId);
 
-        await Task.Delay(ProcessingDelay, stoppingToken);
+        await Task.Delay(_processingDelay, stoppingToken);
         await _synchronization.Gate.WaitAsync(stoppingToken);
 
         try
         {
-            var eventData = _eventRepository.FindById(booking.EventId);
+            await using var scope = _scopeFactory.CreateAsyncScope();
 
-            if (eventData is null)
-            {
-                booking.Reject(DateTime.UtcNow);
-                _logger.LogWarning("Event for booking {BookingId} doesn't exist", booking.Id);
-                _bookingRepository.Update(booking.Id, booking);
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var booking = await dbContext.Bookings
+                .FirstOrDefaultAsync(b => b.Id == bookingId, stoppingToken);
+
+            if (booking is null || booking.Status != BookingStatus.Pending)
                 return;
-            }
 
             booking.Confirm(DateTime.UtcNow);
-            _bookingRepository.Update(booking.Id, booking);
-            _logger.LogInformation("Booking {BookingId} confirmed", booking.Id);
+            await dbContext.SaveChangesAsync(stoppingToken);
 
+            _logger.LogInformation("Booking {BookingId} confirmed", booking.Id);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogError(ex, "Failed to process booking {BookingId}", booking.Id);
-
-            var storedBooking = _bookingRepository.FindById(booking.Id);
-
-            if (storedBooking is null ||
-                storedBooking.Status != BookingStatus.Pending)
-            {
-                return;
-            }
-
-            storedBooking.Reject(DateTime.UtcNow);
-            _bookingRepository.Update(storedBooking.Id, storedBooking);
-
-            var eventData = _eventRepository.FindById(storedBooking.EventId);
-
-            if (eventData is not null)
-            {
-                eventData.ReleaseSeats();
-                _eventRepository.Update(eventData.Id, eventData);
-            }
+            _logger.LogError(ex, "Failed to process booking {BookingId}", bookingId);
+            await RejectBookingAsync(bookingId, stoppingToken);
         }
         finally
         {
             _synchronization.Gate.Release();
         }
+    }
+
+    private async Task RejectBookingAsync(Guid bookingId, CancellationToken stoppingToken)
+    {
+        await using var scope = _scopeFactory.CreateAsyncScope();
+
+        var dbContext = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
+
+        var booking = await dbContext.Bookings
+            .Include(b => b.Event)
+            .FirstOrDefaultAsync(b => b.Id == bookingId, stoppingToken);
+
+        if (booking is null || booking.Status != BookingStatus.Pending)
+            return;
+
+        booking.Reject(DateTime.UtcNow);
+        booking.Event.ReleaseSeats();
+
+        await dbContext.SaveChangesAsync(stoppingToken);
+
+        _logger.LogInformation("Booking {BookingId} rejected", bookingId);
     }
 }

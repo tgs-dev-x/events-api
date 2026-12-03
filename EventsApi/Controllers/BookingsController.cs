@@ -24,9 +24,9 @@ public class BookingsController : ControllerBase
     [ProducesResponseType(typeof(BookingDto), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<BookingDto>> Create(Guid eventId)
+    public async Task<ActionResult<BookingDto>> Create(Guid eventId, CancellationToken cancellationToken)
     {
-        var booking = await _bookingService.CreateBookingAsync(eventId);
+        var booking = await _bookingService.CreateBookingAsync(eventId, cancellationToken);
 
         return AcceptedAtAction(
             actionName: nameof(GetById),
@@ -40,8 +40,8 @@ public class BookingsController : ControllerBase
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(BookingDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<BookingDto>> GetById(Guid id)
+    public async Task<ActionResult<BookingDto>> GetById(Guid id, CancellationToken cancellationToken)
     {
-        return Ok(await _bookingService.GetBookingByIdAsync(id));
+        return Ok(await _bookingService.GetBookingByIdAsync(id, cancellationToken));
     }
 }
