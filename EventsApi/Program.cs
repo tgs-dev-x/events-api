@@ -1,7 +1,6 @@
 using EventsApi.Data;
 using EventsApi.ExceptionHandlers;
 using EventsApi.Extensions;
-using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,12 +13,7 @@ builder.Services.AddControllers()
 builder.Services.AddOpenApi();
 builder.Services.AddApplicationService();
 builder.Services.AddModelValidation();
-
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")
-    )
-);
+builder.Services.AddDataAccess(builder.Configuration);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

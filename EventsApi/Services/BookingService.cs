@@ -1,21 +1,25 @@
 ﻿using EventsApi.Data;
+using EventsApi.Data.Repositories;
 using EventsApi.Dtos;
 using EventsApi.Exceptions;
 using EventsApi.Mappers;
 using EventsApi.Models;
-using Microsoft.EntityFrameworkCore;
 
 namespace EventsApi.Services;
 
 public class BookingService : IBookingService
 {
-    private readonly AppDbContext _dbContext;
+    private readonly IEventRepository _eventRepository;
+    private readonly IBookingRepository _bookingRepository;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly BookingMapper _bookingMapper;
     private readonly BookingSynchronization _synchronization;
 
-    public BookingService(AppDbContext dbContext, BookingMapper bookingMapper, BookingSynchronization synchronization)
+    public BookingService(IEventRepository eventRepository, IBookingRepository bookingRepository, IUnitOfWork unitOfWork, BookingMapper bookingMapper, BookingSynchronization synchronization)
     {
-        _dbContext = dbContext;
+        _eventRepository = eventRepository;
+        _bookingRepository = bookingRepository;
+        _unitOfWork = unitOfWork;
         _bookingMapper = bookingMapper;
         _synchronization = synchronization;
     }
@@ -25,16 +29,15 @@ public class BookingService : IBookingService
         await _synchronization.Gate.WaitAsync(cancellationToken);
         try
         {
-            var currentEvent = await _dbContext.Events
-                .FirstOrDefaultAsync(b => b.Id == eventId, cancellationToken)
+            var currentEvent = await _eventRepository.FindByIdAsync(eventId, trackChanges: true, cancellationToken)
                 ?? throw new NotFoundException(nameof(Event), eventId);
 
             if (!currentEvent.TryReserveSeats())
                 throw new NoAvailableSeatsException("No available seats for this event");
 
             var pending = Booking.CreatePending(eventId, DateTime.UtcNow);
-            _dbContext.Bookings.Add(pending);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            _bookingRepository.Add(pending);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return _bookingMapper.ToDto(pending);
         }
@@ -46,9 +49,7 @@ public class BookingService : IBookingService
 
     public async Task<BookingDto> GetBookingByIdAsync(Guid bookingId, CancellationToken cancellationToken)
     {
-        var booking = await _dbContext.Bookings
-            .AsNoTracking()
-            .FirstOrDefaultAsync(b => b.Id == bookingId, cancellationToken)
+        var booking = await _bookingRepository.FindByIdAsync(bookingId, trackChanges: false, cancellationToken)
             ?? throw new NotFoundException(nameof(Booking), bookingId);
 
         return _bookingMapper.ToDto(booking);
