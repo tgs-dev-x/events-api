@@ -1,7 +1,7 @@
 ﻿using EventsApi.Data;
+using EventsApi.Data.Repositories;
 using EventsApi.Models.Enums;
 using EventsApi.Services;
-using Microsoft.EntityFrameworkCore;
 
 namespace EventsApi.BackgroundServices;
 
@@ -64,19 +64,15 @@ public class BookingProcessingBackgroundService : BackgroundService
 
     private async Task ProcessPendingBookingsAsync(CancellationToken stoppingToken)
     {
-        List<Guid> pendingIds;
+        IReadOnlyList<Guid> pendingIds;
 
         await using (var scope = _scopeFactory.CreateAsyncScope())
         {
-            var dbContext = scope.ServiceProvider
-               .GetRequiredService<AppDbContext>();
+            var bookingRepository = scope.ServiceProvider
+                .GetRequiredService<IBookingRepository>();
 
-            pendingIds = await dbContext.Bookings
-                .Where(b => b.Status == BookingStatus.Pending)
-                .Select(b => b.Id)
-                .ToListAsync(stoppingToken);
+            pendingIds = await bookingRepository.FindPendingIdsAsync(stoppingToken);
         }
-
 
         if (pendingIds.Count == 0)
             return;
@@ -99,17 +95,18 @@ public class BookingProcessingBackgroundService : BackgroundService
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
 
-            var dbContext = scope.ServiceProvider
-                .GetRequiredService<AppDbContext>();
+            var bookingRepository = scope.ServiceProvider
+                .GetRequiredService<IBookingRepository>();
+            var unitOfWork = scope.ServiceProvider
+                .GetRequiredService<IUnitOfWork>();
 
-            var booking = await dbContext.Bookings
-                .FirstOrDefaultAsync(b => b.Id == bookingId, stoppingToken);
+            var booking = await bookingRepository.FindByIdAsync(bookingId, trackChanges: true, stoppingToken);
 
             if (booking is null || booking.Status != BookingStatus.Pending)
                 return;
 
             booking.Confirm(DateTime.UtcNow);
-            await dbContext.SaveChangesAsync(stoppingToken);
+            await unitOfWork.SaveChangesAsync(stoppingToken);
 
             _logger.LogInformation("Booking {BookingId} confirmed", booking.Id);
         }
@@ -128,12 +125,12 @@ public class BookingProcessingBackgroundService : BackgroundService
     {
         await using var scope = _scopeFactory.CreateAsyncScope();
 
-        var dbContext = scope.ServiceProvider
-            .GetRequiredService<AppDbContext>();
+        var bookingRepository = scope.ServiceProvider
+                .GetRequiredService<IBookingRepository>();
+        var unitOfWork = scope.ServiceProvider
+            .GetRequiredService<IUnitOfWork>();
 
-        var booking = await dbContext.Bookings
-            .Include(b => b.Event)
-            .FirstOrDefaultAsync(b => b.Id == bookingId, stoppingToken);
+        var booking = await bookingRepository.FindByIdWithEventAsync(bookingId, stoppingToken);
 
         if (booking is null || booking.Status != BookingStatus.Pending)
             return;
@@ -141,7 +138,7 @@ public class BookingProcessingBackgroundService : BackgroundService
         booking.Reject(DateTime.UtcNow);
         booking.Event.ReleaseSeats();
 
-        await dbContext.SaveChangesAsync(stoppingToken);
+        await unitOfWork.SaveChangesAsync(stoppingToken);
 
         _logger.LogInformation("Booking {BookingId} rejected", bookingId);
     }
