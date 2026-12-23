@@ -7,7 +7,7 @@ using EventsApi.Domain.Exceptions;
 using EventsApi.Mappers;
 using NSubstitute;
 
-namespace EventsApi.Tests.Services;
+namespace EventsApi.UnitTests.Application.Services;
 
 public class BookingServiceTests
 {

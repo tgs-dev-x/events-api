@@ -1,7 +1,7 @@
 ﻿using EventsApi.Domain.Entities;
 using EventsApi.Domain.Entities.Enums;
 
-namespace EventsApi.Tests.Models;
+namespace EventsApi.UnitTests.Domain.Entities;
 
 public class BookingTests
 {

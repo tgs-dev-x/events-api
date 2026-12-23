@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
-namespace EventsApi.Tests.BackgroundServices;
+namespace EventsApi.UnitTests.Application.BackgroundServices;
 
 public class BookingProcessingBackgroundServiceTests : IDisposable
 {

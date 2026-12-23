@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-	<InternalsVisibleTo Include="EventsApi.Tests" />
+	<InternalsVisibleTo Include="EventsApi.UnitTests" />
   </ItemGroup>
 
 </Project>

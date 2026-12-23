@@ -3,11 +3,11 @@ using EventsApi.Application.Common.Sorting;
 using EventsApi.Application.Filtering;
 using EventsApi.Domain.Entities;
 using EventsApi.Infrastructure.Data.Repositories;
+using EventsApi.IntegrationTests.Fixtures;
 using FluentAssertions;
-using IntegrationTests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 
-namespace IntegrationTests.Data.Repositories;
+namespace EventsApi.IntegrationTests.Data.Repositories;
 
 [Collection("PostgreSQL")]
 public class EventRepositoryTests : IAsyncLifetime

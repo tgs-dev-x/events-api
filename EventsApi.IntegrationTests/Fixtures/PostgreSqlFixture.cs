@@ -2,7 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 
-namespace IntegrationTests.Fixtures;
+namespace EventsApi.IntegrationTests.Fixtures;
 
 public class PostgreSqlFixture : IAsyncLifetime
 {
