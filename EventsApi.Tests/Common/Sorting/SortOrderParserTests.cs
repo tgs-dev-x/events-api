@@ -1,6 +1,7 @@
-﻿using EventsApi.Common.Sorting;
+﻿using EventsApi.Application.Common.Sorting;
+using EventsApi.Application.Filtering;
+using EventsApi.Common.Sorting;
 using EventsApi.Domain.Exceptions;
-using EventsApi.Filtering;
 
 namespace EventsApi.Tests.Common.Sorting;
 

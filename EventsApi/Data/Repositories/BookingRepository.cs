@@ -1,4 +1,5 @@
-﻿using EventsApi.Domain.Entities;
+﻿using EventsApi.Application.Data.Repositories;
+using EventsApi.Domain.Entities;
 using EventsApi.Domain.Entities.Enums;
 using Microsoft.EntityFrameworkCore;
 

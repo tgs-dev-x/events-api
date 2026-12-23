@@ -1,14 +1,14 @@
-﻿using EventsApi.Common.Pagination;
-using EventsApi.Common.Sorting;
-using EventsApi.Data;
-using EventsApi.Data.Repositories;
+﻿using EventsApi.Application.Common.Pagination;
+using EventsApi.Application.Common.Sorting;
+using EventsApi.Application.Data;
+using EventsApi.Application.Data.Repositories;
+using EventsApi.Application.Dtos;
+using EventsApi.Application.Filtering;
+using EventsApi.Application.Services;
+using EventsApi.Application.Validation;
 using EventsApi.Domain.Entities;
 using EventsApi.Domain.Exceptions;
-using EventsApi.Dtos;
-using EventsApi.Filtering;
 using EventsApi.Mappers;
-using EventsApi.Services;
-using EventsApi.Validation;
 using NSubstitute;
 
 namespace EventsApi.Tests.Services;

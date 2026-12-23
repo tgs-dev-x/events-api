@@ -1,4 +1,5 @@
-﻿using EventsApi.Domain.Entities;
+﻿using EventsApi.Application.Data;
+using EventsApi.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace EventsApi.Data;

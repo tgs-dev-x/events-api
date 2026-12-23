@@ -1,4 +1,4 @@
-﻿using EventsApi.Common.Pagination;
+﻿using EventsApi.Application.Common.Pagination;
 using System.Linq.Expressions;
 
 namespace EventsApi.Extensions;

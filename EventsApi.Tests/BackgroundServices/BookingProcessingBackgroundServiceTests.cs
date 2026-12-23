@@ -1,9 +1,9 @@
-﻿using EventsApi.BackgroundServices;
-using EventsApi.Data;
-using EventsApi.Data.Repositories;
+﻿using EventsApi.Application.BackgroundServices;
+using EventsApi.Application.Data;
+using EventsApi.Application.Data.Repositories;
+using EventsApi.Application.Services;
 using EventsApi.Domain.Entities;
 using EventsApi.Domain.Entities.Enums;
-using EventsApi.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;

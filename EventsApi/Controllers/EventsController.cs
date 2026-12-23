@@ -1,8 +1,8 @@
-﻿using EventsApi.Common.Pagination;
+﻿using EventsApi.Application.Common.Pagination;
+using EventsApi.Application.Dtos;
+using EventsApi.Application.Filtering;
+using EventsApi.Application.Services;
 using EventsApi.Common.Sorting;
-using EventsApi.Dtos;
-using EventsApi.Filtering;
-using EventsApi.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EventsApi.Controllers;

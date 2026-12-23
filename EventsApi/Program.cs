@@ -1,3 +1,4 @@
+using EventsApi.Application;
 using EventsApi.Data;
 using EventsApi.ExceptionHandlers;
 using EventsApi.Extensions;
@@ -12,8 +13,7 @@ builder.Services.AddControllers()
     });
 
 builder.Services.AddOpenApi();
-builder.Services.AddApplicationService();
-builder.Services.AddModelValidation();
+builder.Services.AddApplicationServices();
 builder.Services.AddDataAccess(builder.Configuration);
 
 builder.Services.AddProblemDetails();

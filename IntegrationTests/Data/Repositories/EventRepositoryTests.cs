@@ -1,8 +1,8 @@
-﻿using EventsApi.Common.Pagination;
-using EventsApi.Common.Sorting;
+﻿using EventsApi.Application.Common.Pagination;
+using EventsApi.Application.Common.Sorting;
+using EventsApi.Application.Filtering;
 using EventsApi.Data.Repositories;
 using EventsApi.Domain.Entities;
-using EventsApi.Filtering;
 using FluentAssertions;
 using IntegrationTests.Fixtures;
 using Microsoft.EntityFrameworkCore;
