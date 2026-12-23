@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="EventsApi.Application/EventsApi.Application.csproj" Id="294da5d2-4024-4ca3-9b9c-cca43227e26d" />
   <Project Path="EventsApi.Domain/EventsApi.Domain.csproj" Id="c81189d6-9577-46ed-9d08-38333c91b7a6" />
+  <Project Path="EventsApi.Infrastructure/EventsApi.Infrastructure.csproj" Id="addf91d7-8886-4922-9d1b-aded1db13e31" />
   <Project Path="EventsApi.Tests/EventsApi.Tests.csproj" Id="a3b21209-b841-42a0-ba0d-a711d589c8cf" />
   <Project Path="EventsApi/EventsApi.csproj" />
   <Project Path="IntegrationTests/IntegrationTests.csproj" Id="74d5f366-3fd8-45a6-82cb-18e7e4f29eaf" />

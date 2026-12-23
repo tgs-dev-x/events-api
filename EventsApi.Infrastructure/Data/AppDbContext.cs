@@ -2,9 +2,9 @@
 using EventsApi.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace EventsApi.Data;
+namespace EventsApi.Infrastructure.Data;
 
-public sealed class AppDbContext : DbContext, IUnitOfWork
+internal sealed class AppDbContext : DbContext, IUnitOfWork
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
     {

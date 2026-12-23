@@ -3,12 +3,12 @@ using EventsApi.Application.Common.Sorting;
 using EventsApi.Application.Data.Repositories;
 using EventsApi.Application.Filtering;
 using EventsApi.Domain.Entities;
-using EventsApi.Extensions;
+using EventsApi.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
-namespace EventsApi.Data.Repositories;
+namespace EventsApi.Infrastructure.Data.Repositories;
 
-public class EventRepository : IEventRepository
+internal sealed class EventRepository : IEventRepository
 {
     private readonly AppDbContext _dbContext;
 

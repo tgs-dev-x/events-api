@@ -3,9 +3,9 @@ using EventsApi.Domain.Entities;
 using EventsApi.Domain.Entities.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace EventsApi.Data.Repositories;
+namespace EventsApi.Infrastructure.Data.Repositories;
 
-public class BookingRepository : IBookingRepository
+internal sealed class BookingRepository : IBookingRepository
 {
     private readonly AppDbContext _dbContext;
 

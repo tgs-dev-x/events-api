@@ -1,4 +1,4 @@
-﻿using EventsApi.Data;
+﻿using EventsApi.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 
@@ -20,7 +20,7 @@ public class PostgreSqlFixture : IAsyncLifetime
         await dbContext.Database.MigrateAsync();
     }
 
-    public AppDbContext CreateDbContext()
+    internal AppDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(_container.GetConnectionString())

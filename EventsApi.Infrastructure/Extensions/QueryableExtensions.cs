@@ -1,7 +1,7 @@
 ﻿using EventsApi.Application.Common.Pagination;
 using System.Linq.Expressions;
 
-namespace EventsApi.Extensions;
+namespace EventsApi.Infrastructure.Extensions;
 
 public static class QueryableExtensions
 {

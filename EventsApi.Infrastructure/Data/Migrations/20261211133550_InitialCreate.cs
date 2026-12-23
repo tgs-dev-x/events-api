@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace EventsApi.Data.Migrations;
+namespace EventsApi.Infrastructure.Data.Migrations;
 
 /// <inheritdoc />
 public partial class _20261211133550_InitialCreate : Migration

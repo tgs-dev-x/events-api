@@ -1,8 +1,8 @@
 using EventsApi.Application;
-using EventsApi.Data;
 using EventsApi.ExceptionHandlers;
 using EventsApi.Extensions;
-using Microsoft.EntityFrameworkCore;
+using EventsApi.Infrastructure;
+using EventsApi.Infrastructure.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,7 +14,7 @@ builder.Services.AddControllers()
 
 builder.Services.AddOpenApi();
 builder.Services.AddApplicationServices();
-builder.Services.AddDataAccess(builder.Configuration);
+builder.Services.AddInfrastructureServices(builder.Configuration);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -30,11 +30,7 @@ if (builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
-await using (var scope = app.Services.CreateAsyncScope())
-{
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await db.Database.MigrateAsync();
-}
+await app.Services.MigrateDatabaseAsync();
 
 app.UseExceptionHandler();
 

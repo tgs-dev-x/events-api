@@ -1,6 +1,6 @@
-﻿using EventsApi.Data.Repositories;
-using EventsApi.Domain.Entities;
+﻿using EventsApi.Domain.Entities;
 using EventsApi.Domain.Entities.Enums;
+using EventsApi.Infrastructure.Data.Repositories;
 using FluentAssertions;
 using IntegrationTests.Fixtures;
 using Microsoft.EntityFrameworkCore;
