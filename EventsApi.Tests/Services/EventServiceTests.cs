@@ -1,17 +1,19 @@
 ﻿using EventsApi.Common.Pagination;
 using EventsApi.Common.Sorting;
 using EventsApi.Data;
+using EventsApi.Data.Repositories;
 using EventsApi.Dtos;
 using EventsApi.Exceptions;
 using EventsApi.Filtering;
+using EventsApi.Mappers;
 using EventsApi.Models;
 using EventsApi.Services;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
+using EventsApi.Validation;
+using NSubstitute;
 
 namespace EventsApi.Tests.Services;
 
-public class EventServiceTests : IDisposable
+public class EventServiceTests
 {
     private static CancellationToken TestToken =>
     TestContext.Current.CancellationToken;
@@ -20,50 +22,63 @@ public class EventServiceTests : IDisposable
     private static readonly DateTime DefaultEnd = new(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
     private const int DefaultTotalSeats = 10;
 
-    private readonly ServiceProvider _serviceProvider = TestServiceProviderFactory.Create();
+    private readonly IEventRepository _eventRepository = Substitute.For<IEventRepository>();
+    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly EventService _service;
+
+    public EventServiceTests()
+    {
+        _service = new EventService(
+            new EventMapper(),
+            _eventRepository,
+            _unitOfWork,
+            new EventSaveDtoValidator(),
+            new BookingSynchronization());
+    }
 
     [Fact]
     public async Task CreateAsync_ValidDto_CallsAddAndReturnsMappedResult()
     {
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        Event? addedEvent = null;
 
+        _eventRepository
+            .When(r => r.Add(Arg.Any<Event>()))
+            .Do(call => addedEvent = call.Arg<Event>());
 
-        var result = await service.CreateAsync(GetValidDto(), TestToken);
+        var result = await _service.CreateAsync(GetValidDto(), TestToken);
 
+        addedEvent.Should().NotBeNull();
+        addedEvent!.Id.Should().NotBeEmpty();
+        addedEvent.Title.Should().Be("Концерт");
+        addedEvent.StartAt.Should().Be(DefaultStart);
+        addedEvent.EndAt.Should().Be(DefaultEnd);
+        addedEvent.TotalSeats.Should().Be(DefaultTotalSeats);
+        addedEvent.AvailableSeats.Should().Be(DefaultTotalSeats);
 
-        result.Id.Should().NotBeEmpty();
+        result.Id.Should().Be(addedEvent.Id);
         result.Title.Should().Be("Концерт");
         result.StartAt.Should().Be(DefaultStart);
         result.EndAt.Should().Be(DefaultEnd);
         result.TotalSeats.Should().Be(DefaultTotalSeats);
         result.AvailableSeats.Should().Be(DefaultTotalSeats);
 
-        var stored = await GetStoredEventAsync(result.Id);
-
-        stored.Should().NotBeNull();
-        stored!.Title.Should().Be("Концерт");
-        stored.StartAt.Should().Be(DefaultStart);
-        stored.EndAt.Should().Be(DefaultEnd);
-        stored.TotalSeats.Should().Be(DefaultTotalSeats);
-        stored.AvailableSeats.Should().Be(DefaultTotalSeats);
+        _eventRepository.Received(1).Add(Arg.Any<Event>());
+        await _unitOfWork.Received(1).SaveChangesAsync(TestToken);
     }
 
     [Fact]
-    public async Task CreateAsync_NullDto_ThrowsDataValidationExAndDoesntSave()
+    public async Task CreateAsync_NullDto_ThrowsDataValidationExAndDoesNotSave()
     {
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
-
-        var act = () => service.CreateAsync(null);
+        var act = () => _service.CreateAsync(null, TestToken);
 
         await act.Should().ThrowAsync<DataValidationException>();
 
-        (await GetEventCountAsync()).Should().Be(0);
+        _eventRepository.DidNotReceive().Add(Arg.Any<Event>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task CreateAsync_EndBeforeStart_ThrowsDataValidationExAndDoesntSave()
+    public async Task CreateAsync_EndBeforeStart_ThrowsDataValidationExAndDoesNotSave()
     {
         var dto = new EventSaveDto
         {
@@ -73,14 +88,12 @@ public class EventServiceTests : IDisposable
             TotalSeats = DefaultTotalSeats
         };
 
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
-
-        var act = () => service.CreateAsync(dto);
+        var act = () => _service.CreateAsync(dto, TestToken);
 
         await act.Should().ThrowAsync<DataValidationException>();
 
-        (await GetEventCountAsync()).Should().Be(0);
+        _eventRepository.DidNotReceive().Add(Arg.Any<Event>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -94,16 +107,16 @@ public class EventServiceTests : IDisposable
             TotalSeats = DefaultTotalSeats
         };
 
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
-
-        var act = () => service.CreateAsync(dto);
+        var act = () => _service.CreateAsync(dto, TestToken);
 
         await act.Should().ThrowAsync<DataValidationException>();
+
+        _eventRepository.DidNotReceive().Add(Arg.Any<Event>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task CreateTask_MissingTitle_ThrowsDataValidationEx()
+    public async Task CreateAsync_MissingTitle_ThrowsDataValidationEx()
     {
         var dto = new EventSaveDto
         {
@@ -113,23 +126,23 @@ public class EventServiceTests : IDisposable
             TotalSeats = DefaultTotalSeats
         };
 
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
-
-        var act = () => service.CreateAsync(dto);
+        var act = () => _service.CreateAsync(dto, TestToken);
 
         await act.Should().ThrowAsync<DataValidationException>();
+
+        _eventRepository.DidNotReceive().Add(Arg.Any<Event>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task GetByIdAsync_ExistingById_ReturnsMappedDto()
     {
-        var stored = await SeedEventAsync(title: "X");
+        var stored = GetStoredEvent(title: "X");
 
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        _eventRepository.FindByIdAsync(stored.Id, false, TestToken)
+            .Returns(stored);
 
-        var result = await service.GetByIdAsync(stored.Id, TestToken);
+        var result = await _service.GetByIdAsync(stored.Id, TestToken);
 
         result.Id.Should().Be(stored.Id);
         result.Title.Should().Be("X");
@@ -144,52 +157,65 @@ public class EventServiceTests : IDisposable
     {
         var notExistingId = Guid.NewGuid();
 
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        _eventRepository.FindByIdAsync(notExistingId, trackChanges: false, TestToken)
+             .Returns((Event?)null);
 
-        var act = () => service.GetByIdAsync(notExistingId);
+        var act = () => _service.GetByIdAsync(notExistingId, TestToken);
 
         await act.Should().ThrowAsync<NotFoundException>();
+
+        await _eventRepository.Received(1).FindByIdAsync(notExistingId, trackChanges: false, TestToken);
     }
 
     [Fact]
-    public async Task UpdateAsync_ExistingById_UpdatesStoredEvent()
+    public async Task UpdateAsync_ExistingById_UpdatesStoredEventAndSavesChanges()
     {
-        var stored = await SeedEventAsync(title: "Old");
+        var stored = GetStoredEvent(
+            title: "Old",
+            startAt: DefaultStart.AddDays(-1),
+            endAt: DefaultEnd.AddDays(-1));
+        var existingId = stored.Id;
         var newTitle = "New";
+        var newTotalSeats = 15;
 
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        stored.TryReserveSeats(3);
 
-        await service.UpdateAsync(stored.Id, GetValidDto(newTitle), TestToken);
+        var dto = GetValidDto(newTitle, newTotalSeats);
 
-        var updated = await GetStoredEventAsync(stored.Id);
+        _eventRepository.FindByIdAsync(existingId, trackChanges: true, TestToken)
+            .Returns(stored);
 
-        updated.Should().NotBeNull();
-        updated!.Id.Should().Be(stored.Id);
-        updated.Title.Should().Be(newTitle);
+        await _service.UpdateAsync(existingId, dto, TestToken);
+
+        stored.Id.Should().Be(existingId);
+        stored.Title.Should().Be(newTitle);
+        stored.StartAt.Should().Be(DefaultStart);
+        stored.EndAt.Should().Be(DefaultEnd);
+        stored.TotalSeats.Should().Be(newTotalSeats);
+        stored.AvailableSeats.Should().Be(12);
+
+        await _unitOfWork.Received(1).SaveChangesAsync(TestToken);
     }
 
     [Fact]
-    public async Task UpdateAsync_NonExistingById_ThrowsNotFoundExAndDoesntSave()
+    public async Task UpdateAsync_NonExistingById_ThrowsNotFoundExAndDoesNotSave()
     {
         var notExistingId = Guid.NewGuid();
 
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        _eventRepository.FindByIdAsync(notExistingId, true, TestToken)
+            .Returns((Event?)null);
 
-        var act = () => service.UpdateAsync(notExistingId, GetValidDto());
+        var act = () => _service.UpdateAsync(notExistingId, GetValidDto(), TestToken);
 
         await act.Should().ThrowAsync<NotFoundException>();
 
-        (await GetEventCountAsync()).Should().Be(0);
+        await _eventRepository.Received(1).FindByIdAsync(notExistingId, true, TestToken);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task UpdateAsync_EndBeforeStart_ThrowsDataValidationExAndDoesntSave()
+    public async Task UpdateAsync_EndBeforeStart_ThrowsDataValidationExAndDoesNotSave()
     {
-        var stored = await SeedEventAsync();
-
         var dto = new EventSaveDto
         {
             Title = "New",
@@ -198,26 +224,19 @@ public class EventServiceTests : IDisposable
             TotalSeats = DefaultTotalSeats
         };
 
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
-
-        var act = () => service.UpdateAsync(stored.Id, dto);
+        var act = () => _service.UpdateAsync(Guid.NewGuid(), dto, TestToken);
 
         await act.Should().ThrowAsync<DataValidationException>();
 
-        var unchanged = await GetStoredEventAsync(stored.Id);
+        await _eventRepository.DidNotReceive()
+            .FindByIdAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
 
-        unchanged.Should().NotBeNull();
-        unchanged!.Title.Should().Be(stored.Title);
-        unchanged.StartAt.Should().Be(stored.StartAt);
-        unchanged.EndAt.Should().Be(stored.EndAt);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task UpdateAsync_EndEqualsStart_ThrowsDataValidationEx()
     {
-        var stored = await SeedEventAsync();
-
         var dto = new EventSaveDto
         {
             Title = "Концерт",
@@ -226,55 +245,59 @@ public class EventServiceTests : IDisposable
             TotalSeats = DefaultTotalSeats
         };
 
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
-
-        var act = () => service.UpdateAsync(stored.Id, dto);
+        var act = () => _service.UpdateAsync(Guid.NewGuid(), dto, TestToken);
 
         await act.Should().ThrowAsync<DataValidationException>();
+
+        await _eventRepository.DidNotReceive()
+            .FindByIdAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task GetByFilterAsync_MapsResultToDto()
     {
-        var events = Enumerable.Range(0, 15)
-            .Select(i => new Event(
-                $"Event {i}",
-                DefaultStart.AddDays(i),
-                DefaultEnd.AddDays(i),
-                DefaultTotalSeats))
+        var events = Enumerable.Range(10, 5)
+            .Select(i => GetStoredEvent(
+                title: $"Event {i}",
+                startAt: DefaultStart.AddDays(i),
+                endAt: DefaultEnd.AddDays(i)))
             .ToArray();
 
-        await using (var seedScope = _serviceProvider.CreateAsyncScope())
+        var criteria = new EventSearchCriteria
         {
-            var dbContext = seedScope.ServiceProvider
-                .GetRequiredService<AppDbContext>();
+            Title = "Event"
+        };
 
-            dbContext.Events.AddRange(events);
+        IReadOnlyList<SortOrder<EventSortField>> sorts =
+            [new SortOrder<EventSortField> { Field = EventSortField.StartAt }];
 
-            await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
-        }
+        var pageParameters = new PageParameters
+        {
+            Page = 2,
+            PageSize = 10
+        };
 
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
-
-        var result = await service.GetByFilterAsync(
-            new EventSearchCriteria(),
-            [],
-            new PageParameters
+        _eventRepository
+            .FindByFilterAsync(criteria, sorts, pageParameters, TestToken)
+            .Returns(new PaginatedResult<Event>
             {
+                Items = events.ToList(),
                 Page = 2,
-                PageSize = 10
-            },
-            TestToken);
+                PageSize = 10,
+                TotalCount = 15
+            });
+
+        var result = await _service.GetByFilterAsync(criteria, sorts, pageParameters, TestToken);
 
         result.Items.Should().HaveCount(5);
 
         result.Items.Select(e => e.Id)
-            .Should().Equal(events.Skip(10).Select(e => e.Id));
+            .Should().Equal(events.Select(e => e.Id));
 
         result.Items.Select(e => e.Title)
-            .Should().Equal(events.Skip(10).Select(e => e.Title));
+            .Should().Equal(events.Select(e => e.Title));
 
         result.Page.Should().Be(2);
         result.PageSize.Should().Be(10);
@@ -284,18 +307,26 @@ public class EventServiceTests : IDisposable
     [Fact]
     public async Task GetByFilterAsync_EmptyResult_ReturnsEmptyPaginated()
     {
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        var criteria = new EventSearchCriteria();
+        IReadOnlyList<SortOrder<EventSortField>> sorts = [];
 
-        var result = await service.GetByFilterAsync(
-            new EventSearchCriteria(),
-            [],
-            new PageParameters
+        var pageParameters = new PageParameters
+        {
+            Page = 1,
+            PageSize = 10
+        };
+
+        _eventRepository
+            .FindByFilterAsync(criteria, sorts, pageParameters, TestToken)
+            .Returns(new PaginatedResult<Event>
             {
+                Items = [],
                 Page = 1,
-                PageSize = 10
-            },
-            TestToken);
+                PageSize = 10,
+                TotalCount = 0
+            });
+
+        var result = await _service.GetByFilterAsync(criteria, sorts, pageParameters, TestToken);
 
         result.Items.Should().BeEmpty();
         result.Page.Should().Be(1);
@@ -304,119 +335,51 @@ public class EventServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetByFilterAsync_WithCriteria_ReturnsMatchingEvents()
+    public async Task DeleteAsync_NonExistingById_ThrowsNotFoundEx()
     {
-        var expected = await SeedEventAsync(title: "Концерт");
+        var notExistingId = Guid.NewGuid();
 
-        await SeedEventAsync(title: "Выставка");
+        _eventRepository.DeleteAsync(notExistingId, TestToken)
+            .Returns(false);
 
-        await SeedEventAsync(
-            title: "Концерт",
-            startAt: DefaultStart.AddDays(-1),
-            endAt: DefaultEnd.AddDays(-1));
+        var act = () => _service.DeleteAsync(notExistingId, TestToken);
 
-        await SeedEventAsync(
-            title: "Концерт",
-            startAt: DefaultStart.AddDays(1),
-            endAt: DefaultEnd.AddDays(1));
+        await act.Should().ThrowAsync<NotFoundException>();
 
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
-
-        var result = await service.GetByFilterAsync(
-            new EventSearchCriteria
-            {
-                Title = "КОНЦ",
-                From = DefaultStart,
-                To = DefaultEnd
-            },
-            [],
-            new PageParameters(),
-            TestToken);
-
-        result.Items.Should().ContainSingle()
-            .Which.Id.Should().Be(expected.Id);
-
-        result.TotalCount.Should().Be(1);
+        await _eventRepository.Received(1).DeleteAsync(notExistingId, TestToken);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task GetByFilterAsync_SortByTitle_ReturnsOrderedEvents(
-    bool descending)
+    [Fact]
+    public async Task DeleteAsync_ExistingById_CallsRepositoryDelete()
     {
-        await SeedEventAsync(title: "B");
-        await SeedEventAsync(title: "C");
-        await SeedEventAsync(title: "A");
+        var existingId = Guid.NewGuid();
 
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        _eventRepository.DeleteAsync(existingId, TestToken)
+            .Returns(true);
 
-        var result = await service.GetByFilterAsync(
-            new EventSearchCriteria(),
-            [new SortOrder<EventSortField> { Field = EventSortField.Title, Descending = descending }],
-            new PageParameters(),
-            TestToken);
+        await _service.DeleteAsync(existingId, TestToken);
 
-        var expected = descending
-            ? new[] { "C", "B", "A" }
-            : new[] { "A", "B", "C" };
-
-        result.Items.Select(e => e.Title)
-            .Should().Equal(expected);
+        await _eventRepository.Received(1).DeleteAsync(existingId, TestToken);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    private static EventSaveDto GetValidDto(string title = "Концерт") => new()
+
+    private static EventSaveDto GetValidDto(string title = "Концерт", int totalSeats = DefaultTotalSeats) => new()
     {
         Title = title,
         StartAt = DefaultStart,
         EndAt = DefaultEnd,
-        TotalSeats = DefaultTotalSeats
+        TotalSeats = totalSeats
     };
 
-    private async Task<Event> SeedEventAsync(
+    private static Event GetStoredEvent(
         string title = "Концерт",
         DateTime? startAt = null,
         DateTime? endAt = null,
-        int totalSeats = DefaultTotalSeats)
-    {
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        var model = new Event(
+        int totalSeats = DefaultTotalSeats) => new(
             title,
             startAt ?? DefaultStart,
             endAt ?? DefaultEnd,
             totalSeats);
-
-        dbContext.Events.Add(model);
-
-        await dbContext.SaveChangesAsync();
-
-        return model;
-    }
-
-    private async Task<Event?> GetStoredEventAsync(Guid id)
-    {
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        return await dbContext.Events
-            .AsNoTracking()
-            .FirstOrDefaultAsync(e => e.Id == id);
-    }
-
-    private async Task<int> GetEventCountAsync()
-    {
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        return await dbContext.Events.CountAsync();
-    }
-
-    public void Dispose()
-    {
-        _serviceProvider.Dispose();
-    }
 }

@@ -1,149 +1,173 @@
 ﻿using EventsApi.BackgroundServices;
 using EventsApi.Data;
+using EventsApi.Data.Repositories;
 using EventsApi.Models;
 using EventsApi.Models.Enums;
 using EventsApi.Services;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 
 namespace EventsApi.Tests.BackgroundServices;
 
 public class BookingProcessingBackgroundServiceTests : IDisposable
 {
+    private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+
+    private static readonly DateTime DefaultCreatedAt = new(2026, 6, 1, 10, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime DefaultProcessedAt = new(2026, 6, 1, 10, 0, 2, DateTimeKind.Utc);
     private static readonly DateTime DefaultStart = new(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime DefaultEnd = new(2026, 6, 1, 14, 0, 0, DateTimeKind.Utc);
     private const int DefaultTotalSeats = 10;
 
-    private readonly ConfirmationFailureInterceptor _interceptor = new();
+    private readonly IBookingRepository _bookingRepository = Substitute.For<IBookingRepository>();
+    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ServiceProvider _serviceProvider;
 
     public BookingProcessingBackgroundServiceTests()
     {
-        _serviceProvider = TestServiceProviderFactory.Create(_interceptor);
+        var services = new ServiceCollection();
+
+        services.AddScoped<IBookingRepository>(_ => _bookingRepository);
+        services.AddScoped<IUnitOfWork>(_ => _unitOfWork);
+        services.AddSingleton<BookingSynchronization>();
+
+        _serviceProvider = services.BuildServiceProvider();
     }
 
     [Fact]
     public async Task ProcessBooking_Pending_ConfirmsBooking()
     {
-        var booking = (await SeedBookingsAsync(1)).Single();
+        var (eventData, bookings) = GetStoredBookings(1);
+        var booking = bookings.Single();
 
-        await RunBackgroundServiceAsync(async () =>
-        {
-            var processed = await WaitForBookingStatusAsync(
-                booking.Id,
-                BookingStatus.Confirmed);
+        _bookingRepository.FindByIdAsync(booking.Id, trackChanges: true, Arg.Any<CancellationToken>())
+            .Returns(booking);
 
-            processed.Status.Should().Be(BookingStatus.Confirmed);
-            processed.ProcessedAt.Should().NotBeNull();
+        await RunBackgroundServiceAsync(booking.Id);
 
-            processed.Event.TotalSeats.Should().Be(DefaultTotalSeats);
-            processed.Event.AvailableSeats.Should().Be(DefaultTotalSeats - 1);
-        });
+        booking.Status.Should().Be(BookingStatus.Confirmed);
+        booking.ProcessedAt.Should().NotBeNull();
+
+        eventData.TotalSeats.Should().Be(DefaultTotalSeats);
+        eventData.AvailableSeats.Should().Be(DefaultTotalSeats - 1);
+
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task ProcessBookings_MultiplePending_ConfirmsAll()
     {
-        var bookings = await SeedBookingsAsync(3);
+        var (eventData, bookings) = GetStoredBookings(3);
 
-        await RunBackgroundServiceAsync(async () =>
-        {
-            var processed = await Task.WhenAll(
-                bookings.Select(b => WaitForBookingStatusAsync(
-                    b.Id,
-                    BookingStatus.Confirmed)));
+        ConfigureStoredBookings(bookings);
 
-            processed.Should().OnlyContain(b =>
-                b.Status == BookingStatus.Confirmed &&
-                b.ProcessedAt != null);
+        await RunBackgroundServiceAsync(
+            bookings.Select(b => b.Id).ToArray());
 
-            processed.Should().OnlyContain(b =>
-                b.Event.AvailableSeats == DefaultTotalSeats - 3);
-        });
+        bookings.Should().OnlyContain(b =>
+            b.Status == BookingStatus.Confirmed &&
+            b.ProcessedAt != null);
+
+        eventData.TotalSeats.Should().Be(DefaultTotalSeats);
+        eventData.AvailableSeats.Should().Be(DefaultTotalSeats - 3);
+
+        await _unitOfWork.Received(3).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task ProcessBookings_AlreadyProcessed_DoesNotChangeBookings()
     {
-        var cancellationToken = TestContext.Current.CancellationToken;
+        var (eventData, bookings) = GetStoredBookings(3);
 
-        var bookings = await SeedBookingsAsync(3);
+        var confirmed = bookings[0];
+        var rejected = bookings[1];
+        var pending = bookings[2];
 
-        var confirmedId = bookings[0].Id;
-        var rejectedId = bookings[1].Id;
-        var pendingId = bookings[2].Id;
+        confirmed.Confirm(DefaultProcessedAt);
 
-        var processedAt = DateTime.UtcNow;
+        rejected.Reject(DefaultProcessedAt);
+        eventData.ReleaseSeats();
 
-        await using (var scope = _serviceProvider.CreateAsyncScope())
-        {
-            var dbContext = scope.ServiceProvider
-                .GetRequiredService<AppDbContext>();
+        ConfigureStoredBookings(bookings);
 
-            var confirmed = await dbContext.Bookings
-                .SingleAsync(b => b.Id == confirmedId, cancellationToken);
+        await RunBackgroundServiceAsync(
+            confirmed.Id,
+            rejected.Id,
+            pending.Id);
 
-            var rejected = await dbContext.Bookings
-                .Include(b => b.Event)
-                .SingleAsync(b => b.Id == rejectedId, cancellationToken);
+        confirmed.Status.Should().Be(BookingStatus.Confirmed);
+        confirmed.ProcessedAt.Should().Be(DefaultProcessedAt);
 
-            confirmed.Confirm(processedAt);
+        rejected.Status.Should().Be(BookingStatus.Rejected);
+        rejected.ProcessedAt.Should().Be(DefaultProcessedAt);
 
-            rejected.Reject(processedAt);
-            rejected.Event.ReleaseSeats();
+        pending.Status.Should().Be(BookingStatus.Confirmed);
+        pending.ProcessedAt.Should().NotBeNull();
 
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
+        eventData.AvailableSeats.Should().Be(DefaultTotalSeats - 2);
 
-        await RunBackgroundServiceAsync(async () =>
-        {
-            await WaitForBookingStatusAsync(
-                pendingId,
-                BookingStatus.Confirmed);
-
-            var confirmed = await GetStoredBookingAsync(confirmedId);
-            var rejected = await GetStoredBookingAsync(rejectedId);
-
-            confirmed.Status.Should().Be(BookingStatus.Confirmed);
-            confirmed.ProcessedAt.Should().Be(processedAt);
-
-            rejected.Status.Should().Be(BookingStatus.Rejected);
-            rejected.ProcessedAt.Should().Be(processedAt);
-
-            rejected.Event.AvailableSeats.Should()
-                .Be(DefaultTotalSeats - 2);
-        });
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task ProcessBooking_OnFailure_RejectsBookingAndReleasesSeats()
     {
-        var booking = (await SeedBookingsAsync(
-            count: 1,
-            totalSeats: 1)).Single();
+        var (eventData, bookings) = GetStoredBookings(1, totalSeats: 1);
+        var booking = bookings.Single();
 
-        _interceptor.FailForBookingId = booking.Id;
+        var reloadedBooking = GetReloadedBookingWithEvent(booking, eventData);
 
-        await RunBackgroundServiceAsync(async () =>
-        {
-            var processed = await WaitForBookingStatusAsync(
-                booking.Id,
-                BookingStatus.Rejected);
+        _bookingRepository.FindByIdAsync(booking.Id, trackChanges: true, Arg.Any<CancellationToken>())
+            .Returns(booking);
 
-            processed.Status.Should().Be(BookingStatus.Rejected);
-            processed.ProcessedAt.Should().NotBeNull();
+        _bookingRepository.FindByIdWithEventAsync(booking.Id, Arg.Any<CancellationToken>())
+            .Returns(reloadedBooking);
 
-            processed.Event.TotalSeats.Should().Be(1);
-            processed.Event.AvailableSeats.Should().Be(1);
-        });
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(
+                _ => Task.FromException<int>(
+                    new InvalidOperationException("Simulated booking confirmation failure")),
+                _ => Task.FromResult(1));
+
+        await RunBackgroundServiceAsync(booking.Id);
+
+        booking.Status.Should().Be(BookingStatus.Confirmed);
+
+        reloadedBooking.Status.Should().Be(BookingStatus.Rejected);
+        reloadedBooking.ProcessedAt.Should().NotBeNull();
+
+        eventData.TotalSeats.Should().Be(1);
+        eventData.AvailableSeats.Should().Be(1);
+
+        await _bookingRepository.Received(1)
+            .FindByIdWithEventAsync(booking.Id, Arg.Any<CancellationToken>());
+
+        await _unitOfWork.Received(2)
+            .SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task StopAsync_Cancellation_StopsBackgroundService()
     {
-        var booking = (await SeedBookingsAsync(1)).Single();
+        var (_, bookings) = GetStoredBookings(1);
+        var booking = bookings.Single();
+
+        var saved = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        _bookingRepository.FindPendingIdsAsync(Arg.Any<CancellationToken>())
+            .Returns([booking.Id]);
+
+        _bookingRepository.FindByIdAsync(booking.Id, trackChanges: true, Arg.Any<CancellationToken>())
+            .Returns(booking);
+
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                saved.TrySetResult(true);
+                return Task.FromResult(1);
+            });
 
         using var backgroundService = CreateBackgroundService(
             pollInterval: TimeSpan.FromMinutes(1));
@@ -152,18 +176,20 @@ public class BookingProcessingBackgroundServiceTests : IDisposable
 
         try
         {
-            await WaitForBookingStatusAsync(
-                booking.Id,
-                BookingStatus.Confirmed);
+            await saved.Task.WaitAsync(TimeSpan.FromSeconds(10), TestToken);
         }
         finally
         {
             await StopBackgroundServiceAsync(backgroundService);
         }
+
+        booking.Status.Should().Be(BookingStatus.Confirmed);
+
+        backgroundService.ExecuteTask.Should().NotBeNull();
+        backgroundService.ExecuteTask!.IsCompletedSuccessfully.Should().BeTrue();
     }
 
-    private BookingProcessingBackgroundService CreateBackgroundService(
-        TimeSpan? pollInterval = null)
+    private BookingProcessingBackgroundService CreateBackgroundService(TimeSpan? pollInterval = null)
     {
         return new BookingProcessingBackgroundService(
             _serviceProvider.GetRequiredService<IServiceScopeFactory>(),
@@ -173,15 +199,27 @@ public class BookingProcessingBackgroundServiceTests : IDisposable
             pollInterval: pollInterval ?? TimeSpan.FromMilliseconds(10));
     }
 
-    private async Task RunBackgroundServiceAsync(Func<Task> action)
+    private async Task RunBackgroundServiceAsync(params Guid[] pendingIds)
     {
+        var completed = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        _bookingRepository.FindPendingIdsAsync(Arg.Any<CancellationToken>())
+            .Returns(
+                _ => Task.FromResult<IReadOnlyList<Guid>>(pendingIds),
+                _ =>
+                {
+                    completed.TrySetResult(true);
+                    return Task.FromResult<IReadOnlyList<Guid>>([]);
+                });
+
         using var backgroundService = CreateBackgroundService();
 
         await backgroundService.StartAsync(CancellationToken.None);
 
         try
         {
-            await action();
+            await completed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestToken);
         }
         finally
         {
@@ -196,112 +234,59 @@ public class BookingProcessingBackgroundServiceTests : IDisposable
 
         await backgroundService.StopAsync(timeout.Token);
 
-        backgroundService.ExecuteTask.Should().NotBeNull();
-        backgroundService.ExecuteTask!
-            .IsCompletedSuccessfully.Should().BeTrue();
+        await backgroundService.ExecuteTask!.WaitAsync(timeout.Token);
     }
 
-    private async Task<List<Booking>> SeedBookingsAsync(int count, int totalSeats = DefaultTotalSeats)
+    private static (Event EventData, List<Booking> Bookings) GetStoredBookings(
+        int count,
+        int totalSeats = DefaultTotalSeats)
     {
-        await using var scope = _serviceProvider.CreateAsyncScope();
-
-        var dbContext = scope.ServiceProvider
-            .GetRequiredService<AppDbContext>();
-
         var eventData = new Event(
             "Концерт",
             DefaultStart,
             DefaultEnd,
             totalSeats);
 
-        dbContext.Events.Add(eventData);
-
-        await dbContext.SaveChangesAsync();
-
         var bookings = new List<Booking>();
 
         for (var i = 0; i < count; i++)
         {
-            eventData.TryReserveSeats().Should().BeTrue();
+            eventData.TryReserveSeats();
 
             var booking = Booking.CreatePending(
                 eventData.Id,
-                DateTime.UtcNow);
-
-            dbContext.Bookings.Add(booking);
+                DefaultCreatedAt);
 
             bookings.Add(booking);
         }
 
-        await dbContext.SaveChangesAsync();
-
-        return bookings;
+        return (eventData, bookings);
     }
 
-    private async Task<Booking> GetStoredBookingAsync(Guid bookingId, CancellationToken cancellationToken = default)
+    private void ConfigureStoredBookings(IEnumerable<Booking> bookings)
     {
-        await using var scope = _serviceProvider.CreateAsyncScope();
-
-        var dbContext = scope.ServiceProvider
-            .GetRequiredService<AppDbContext>();
-
-        return await dbContext.Bookings
-            .AsNoTracking()
-            .Include(b => b.Event)
-            .SingleAsync(b => b.Id == bookingId, cancellationToken);
-    }
-
-    private async Task<Booking> WaitForBookingStatusAsync(Guid bookingId, BookingStatus expectedStatus)
-    {
-        using var timeout = new CancellationTokenSource(
-            TimeSpan.FromSeconds(10));
-
-        while (true)
+        foreach (var booking in bookings)
         {
-            var booking = await GetStoredBookingAsync(
-                bookingId,
-                timeout.Token);
-
-            if (booking.Status == expectedStatus)
-                return booking;
-
-            await Task.Delay(
-                TimeSpan.FromMilliseconds(20),
-                timeout.Token);
+            _bookingRepository.FindByIdAsync(booking.Id, trackChanges: true, Arg.Any<CancellationToken>())
+                .Returns(booking);
         }
+    }
+
+    private static Booking GetReloadedBookingWithEvent(Booking source, Event eventData)
+    {
+        var booking = Booking.CreatePending(source.EventId, source.CreatedAt);
+
+        typeof(Booking).GetProperty(nameof(Booking.Id))!
+            .SetValue(booking, source.Id);
+
+        typeof(Booking).GetProperty(nameof(Booking.Event))!
+            .SetValue(booking, eventData);
+
+        return booking;
     }
 
     public void Dispose()
     {
         _serviceProvider.Dispose();
-    }
-
-    private sealed class ConfirmationFailureInterceptor : SaveChangesInterceptor
-    {
-        public Guid? FailForBookingId { get; set; }
-
-        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData,
-            InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
-        {
-            var shouldFail = eventData.Context!
-                .ChangeTracker
-                .Entries<Booking>()
-                .Any(entry =>
-                    entry.State == EntityState.Modified &&
-                    entry.Entity.Id == FailForBookingId &&
-                    entry.Entity.Status == BookingStatus.Confirmed);
-
-            if (shouldFail)
-            {
-                throw new DbUpdateException("Simulated booking confirmation failure");
-            }
-
-            return base.SavingChangesAsync(
-                eventData,
-                result,
-                cancellationToken);
-        }
     }
 }

@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="EventsApi.Tests/EventsApi.Tests.csproj" Id="a3b21209-b841-42a0-ba0d-a711d589c8cf" />
   <Project Path="EventsApi/EventsApi.csproj" />
+  <Project Path="IntegrationTests/IntegrationTests.csproj" Id="74d5f366-3fd8-45a6-82cb-18e7e4f29eaf" />
 </Solution>
