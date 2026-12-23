@@ -1,4 +1,4 @@
-﻿using EventsApi.Exceptions;
+﻿using EventsApi.Domain.Exceptions;
 
 namespace EventsApi.Common.Sorting;
 

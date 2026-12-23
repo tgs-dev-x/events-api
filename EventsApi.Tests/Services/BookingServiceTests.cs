@@ -1,9 +1,9 @@
 ﻿using EventsApi.Data;
 using EventsApi.Data.Repositories;
-using EventsApi.Exceptions;
+using EventsApi.Domain.Entities;
+using EventsApi.Domain.Entities.Enums;
+using EventsApi.Domain.Exceptions;
 using EventsApi.Mappers;
-using EventsApi.Models;
-using EventsApi.Models.Enums;
 using EventsApi.Services;
 using NSubstitute;
 

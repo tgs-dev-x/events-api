@@ -1,4 +1,4 @@
-﻿namespace EventsApi.Models.Enums;
+﻿namespace EventsApi.Domain.Entities.Enums;
 
 public static class BookingStatusExtensions
 {

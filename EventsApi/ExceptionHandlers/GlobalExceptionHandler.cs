@@ -1,4 +1,4 @@
-﻿using EventsApi.Exceptions;
+﻿using EventsApi.Domain.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 

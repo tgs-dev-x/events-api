@@ -1,8 +1,8 @@
 ﻿using EventsApi.Common.Pagination;
 using EventsApi.Common.Sorting;
+using EventsApi.Domain.Entities;
 using EventsApi.Extensions;
 using EventsApi.Filtering;
-using EventsApi.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace EventsApi.Data.Repositories;

@@ -1,6 +1,6 @@
-﻿using EventsApi.Exceptions;
+﻿using EventsApi.Domain.Exceptions;
 
-namespace EventsApi.Models;
+namespace EventsApi.Domain.Entities;
 
 public class Event
 {

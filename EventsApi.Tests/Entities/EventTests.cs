@@ -1,5 +1,5 @@
-﻿using EventsApi.Exceptions;
-using EventsApi.Models;
+﻿using EventsApi.Domain.Entities;
+using EventsApi.Domain.Exceptions;
 
 namespace EventsApi.Tests.Models;
 

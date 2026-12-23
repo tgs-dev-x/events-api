@@ -1,4 +1,4 @@
-﻿using EventsApi.Models.Enums;
+﻿using EventsApi.Domain.Entities.Enums;
 
 namespace EventsApi.Dtos;
 

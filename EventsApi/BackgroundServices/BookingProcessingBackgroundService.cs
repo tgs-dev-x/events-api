@@ -1,6 +1,6 @@
 ﻿using EventsApi.Data;
 using EventsApi.Data.Repositories;
-using EventsApi.Models.Enums;
+using EventsApi.Domain.Entities.Enums;
 using EventsApi.Services;
 
 namespace EventsApi.BackgroundServices;

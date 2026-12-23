@@ -1,5 +1,5 @@
 ﻿using EventsApi.Common.Sorting;
-using EventsApi.Exceptions;
+using EventsApi.Domain.Exceptions;
 using EventsApi.Filtering;
 
 namespace EventsApi.Tests.Common.Sorting;

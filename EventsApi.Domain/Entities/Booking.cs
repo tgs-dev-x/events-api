@@ -1,6 +1,6 @@
-﻿using EventsApi.Models.Enums;
+﻿using EventsApi.Domain.Entities.Enums;
 
-namespace EventsApi.Models;
+namespace EventsApi.Domain.Entities;
 
 public class Booking
 {

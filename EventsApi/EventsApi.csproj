@@ -23,4 +23,8 @@
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\EventsApi.Domain\EventsApi.Domain.csproj" />
+  </ItemGroup>
+
 </Project>

@@ -1,7 +1,7 @@
 ﻿using EventsApi.Common.Pagination;
 using EventsApi.Common.Sorting;
+using EventsApi.Domain.Entities;
 using EventsApi.Filtering;
-using EventsApi.Models;
 
 namespace EventsApi.Data.Repositories;
 

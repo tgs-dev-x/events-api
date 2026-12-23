@@ -1,6 +1,6 @@
 ﻿using System.Net;
 
-namespace EventsApi.Exceptions;
+namespace EventsApi.Domain.Exceptions;
 
 public class NoAvailableSeatsException : AppException
 {

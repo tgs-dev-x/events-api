@@ -1,5 +1,5 @@
-﻿using EventsApi.Dtos;
-using EventsApi.Models;
+﻿using EventsApi.Domain.Entities;
+using EventsApi.Dtos;
 using Riok.Mapperly.Abstractions;
 
 namespace EventsApi.Mappers;

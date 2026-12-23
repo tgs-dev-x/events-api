@@ -1,5 +1,5 @@
-﻿using EventsApi.Models;
-using EventsApi.Models.Enums;
+﻿using EventsApi.Domain.Entities;
+using EventsApi.Domain.Entities.Enums;
 
 namespace EventsApi.Tests.Models;
 

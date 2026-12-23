@@ -1,6 +1,6 @@
-﻿using EventsApi.Dtos;
-using EventsApi.Models;
-using EventsApi.Models.Enums;
+﻿using EventsApi.Domain.Entities;
+using EventsApi.Domain.Entities.Enums;
+using EventsApi.Dtos;
 using Riok.Mapperly.Abstractions;
 
 namespace EventsApi.Mappers;

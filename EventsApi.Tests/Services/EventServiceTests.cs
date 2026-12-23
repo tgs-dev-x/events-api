@@ -2,11 +2,11 @@
 using EventsApi.Common.Sorting;
 using EventsApi.Data;
 using EventsApi.Data.Repositories;
+using EventsApi.Domain.Entities;
+using EventsApi.Domain.Exceptions;
 using EventsApi.Dtos;
-using EventsApi.Exceptions;
 using EventsApi.Filtering;
 using EventsApi.Mappers;
-using EventsApi.Models;
 using EventsApi.Services;
 using EventsApi.Validation;
 using NSubstitute;
