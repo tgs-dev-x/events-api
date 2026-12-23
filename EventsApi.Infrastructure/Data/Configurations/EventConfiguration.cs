@@ -19,11 +19,11 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.Property(e => e.Title)
             .HasColumnName("title")
             .IsRequired()
-            .HasMaxLength(200);
+            .HasMaxLength(100);
 
         builder.Property(e => e.Description)
             .HasColumnName("description")
-            .HasMaxLength(2000);
+            .HasMaxLength(100);
 
         builder.Property(e => e.StartAt)
             .HasColumnName("start_at")
@@ -40,10 +40,5 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.Property(e => e.AvailableSeats)
             .HasColumnName("available_seats")
             .IsRequired();
-
-        builder.HasMany(e => e.Bookings)
-            .WithOne(b => b.Event)
-            .HasForeignKey(b => b.EventId)
-            .OnDelete(DeleteBehavior.Cascade);
     }
 }

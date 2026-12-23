@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211133550_InitialCreate";
+    public override string LastMigrationId => "20261223142934_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,7 +27,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-        modelBuilder.Entity("EventsApi.Models.Booking", b =>
+        modelBuilder.Entity("EventsApi.Domain.Entities.Booking", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -58,7 +58,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("bookings");
             });
 
-        modelBuilder.Entity("EventsApi.Models.Event", b =>
+        modelBuilder.Entity("EventsApi.Domain.Entities.Event", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -69,8 +69,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("available_seats");
 
                 b.Property<string>("Description")
-                    .HasMaxLength(2000)
-                    .HasColumnType("character varying(2000)")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
                     .HasColumnName("description");
 
                 b.Property<DateTime>("EndAt")
@@ -83,8 +83,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Title")
                     .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
                     .HasColumnName("title");
 
                 b.Property<int>("TotalSeats")
@@ -96,9 +96,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("events");
             });
 
-        modelBuilder.Entity("EventsApi.Models.Booking", b =>
+        modelBuilder.Entity("EventsApi.Domain.Entities.Booking", b =>
             {
-                b.HasOne("EventsApi.Models.Event", "Event")
+                b.HasOne("EventsApi.Domain.Entities.Event", "Event")
                     .WithMany("Bookings")
                     .HasForeignKey("EventId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -107,7 +107,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Event");
             });
 
-        modelBuilder.Entity("EventsApi.Models.Event", b =>
+        modelBuilder.Entity("EventsApi.Domain.Entities.Event", b =>
             {
                 b.Navigation("Bookings");
             });

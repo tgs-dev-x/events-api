@@ -1,3 +1,4 @@
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -5,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace EventsApi.Infrastructure.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261211133550_InitialCreate : Migration
+public partial class _20261223142934_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -15,8 +16,8 @@ public partial class _20261211133550_InitialCreate : Migration
             columns: table => new
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
-                title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                description = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                title = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                description = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                 start_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                 end_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                 total_seats = table.Column<int>(type: "integer", nullable: false),

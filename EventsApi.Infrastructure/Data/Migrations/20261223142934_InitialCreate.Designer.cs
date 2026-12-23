@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace EventsApi.Infrastructure.Data.Migrations;
 
 [DbContext(typeof(AppDbContext))]
-[Migration("20261211133550_InitialCreate")]
-partial class _20261211133550_InitialCreate
+[Migration("20261223142934_InitialCreate")]
+partial class _20261223142934_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -25,7 +25,7 @@ partial class _20261211133550_InitialCreate
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-        modelBuilder.Entity("EventsApi.Models.Booking", b =>
+        modelBuilder.Entity("EventsApi.Domain.Entities.Booking", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -56,7 +56,7 @@ partial class _20261211133550_InitialCreate
                 b.ToTable("bookings");
             });
 
-        modelBuilder.Entity("EventsApi.Models.Event", b =>
+        modelBuilder.Entity("EventsApi.Domain.Entities.Event", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -67,8 +67,8 @@ partial class _20261211133550_InitialCreate
                     .HasColumnName("available_seats");
 
                 b.Property<string>("Description")
-                    .HasMaxLength(2000)
-                    .HasColumnType("character varying(2000)")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
                     .HasColumnName("description");
 
                 b.Property<DateTime>("EndAt")
@@ -81,8 +81,8 @@ partial class _20261211133550_InitialCreate
 
                 b.Property<string>("Title")
                     .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
                     .HasColumnName("title");
 
                 b.Property<int>("TotalSeats")
@@ -94,9 +94,9 @@ partial class _20261211133550_InitialCreate
                 b.ToTable("events");
             });
 
-        modelBuilder.Entity("EventsApi.Models.Booking", b =>
+        modelBuilder.Entity("EventsApi.Domain.Entities.Booking", b =>
             {
-                b.HasOne("EventsApi.Models.Event", "Event")
+                b.HasOne("EventsApi.Domain.Entities.Event", "Event")
                     .WithMany("Bookings")
                     .HasForeignKey("EventId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -105,7 +105,7 @@ partial class _20261211133550_InitialCreate
                 b.Navigation("Event");
             });
 
-        modelBuilder.Entity("EventsApi.Models.Event", b =>
+        modelBuilder.Entity("EventsApi.Domain.Entities.Event", b =>
             {
                 b.Navigation("Bookings");
             });
