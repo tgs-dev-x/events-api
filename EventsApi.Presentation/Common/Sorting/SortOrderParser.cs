@@ -1,9 +1,9 @@
 ﻿using EventsApi.Application.Common.Sorting;
 using EventsApi.Domain.Exceptions;
 
-namespace EventsApi.Common.Sorting;
+namespace EventsApi.Presentation.Common.Sorting;
 
-public static class SortOrderParser
+internal static class SortOrderParser
 {
     private const char Separator = ':';
     private const string Asc = "asc";

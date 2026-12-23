@@ -2,7 +2,7 @@
 using EventsApi.Application.Services;
 using Microsoft.AspNetCore.Mvc;
 
-namespace EventsApi.Controllers;
+namespace EventsApi.Presentation.Controllers;
 
 [ApiController]
 [Route("bookings")]

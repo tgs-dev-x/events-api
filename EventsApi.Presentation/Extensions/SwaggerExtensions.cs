@@ -1,4 +1,4 @@
-﻿namespace EventsApi.Extensions;
+﻿namespace EventsApi.Presentation.Extensions;
 
 internal static class SwaggerExtensions
 {

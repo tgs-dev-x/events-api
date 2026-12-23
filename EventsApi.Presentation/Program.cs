@@ -1,8 +1,8 @@
 using EventsApi.Application;
-using EventsApi.ExceptionHandlers;
-using EventsApi.Extensions;
 using EventsApi.Infrastructure;
 using EventsApi.Infrastructure.Extensions;
+using EventsApi.Presentation.ExceptionHandlers;
+using EventsApi.Presentation.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 

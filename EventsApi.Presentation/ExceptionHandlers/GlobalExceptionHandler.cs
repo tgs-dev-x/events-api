@@ -2,9 +2,9 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
-namespace EventsApi.ExceptionHandlers;
+namespace EventsApi.Presentation.ExceptionHandlers;
 
-public class GlobalExceptionHandler : IExceptionHandler
+internal class GlobalExceptionHandler : IExceptionHandler
 {
     private readonly ILogger<GlobalExceptionHandler> _logger;
     private readonly IProblemDetailsService _problemDetailsService;

@@ -2,10 +2,10 @@
 using EventsApi.Application.Dtos;
 using EventsApi.Application.Filtering;
 using EventsApi.Application.Services;
-using EventsApi.Common.Sorting;
+using EventsApi.Presentation.Common.Sorting;
 using Microsoft.AspNetCore.Mvc;
 
-namespace EventsApi.Controllers;
+namespace EventsApi.Presentation.Controllers;
 
 [ApiController]
 [Route("events")]
