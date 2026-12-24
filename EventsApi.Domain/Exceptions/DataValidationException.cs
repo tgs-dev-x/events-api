@@ -1,22 +1,19 @@
-﻿using System.Net;
-
-namespace EventsApi.Domain.Exceptions;
+﻿namespace EventsApi.Domain.Exceptions;
 
 public sealed class DataValidationException : AppException
 {
-    private const string DefaultTitle = "Ошибка валидации";
     private const string DefaultMessage = "Ошибка валидации входных данных";
 
     public IDictionary<string, string[]> Errors { get; }
 
     public DataValidationException(IDictionary<string, string[]> errors)
-        : base(DefaultTitle, DefaultMessage, HttpStatusCode.BadRequest)
+        : base(DefaultMessage)
     {
         Errors = errors;
     }
 
     public DataValidationException(string message)
-        : base(DefaultTitle, message, HttpStatusCode.BadRequest)
+        : base(message)
     {
         Errors = new Dictionary<string, string[]>();
     }

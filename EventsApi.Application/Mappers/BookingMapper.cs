@@ -4,7 +4,7 @@ using EventsApi.Domain.Entities;
 using EventsApi.Domain.Entities.Enums;
 using Riok.Mapperly.Abstractions;
 
-namespace EventsApi.Mappers;
+namespace EventsApi.Application.Mappers;
 
 [Mapper]
 internal sealed partial class BookingMapper

@@ -36,10 +36,15 @@ internal class GlobalExceptionHandler : IExceptionHandler
         {
             DataValidationException v => BuildValidationProblem(context, v),
 
-            AppException appEx => BuildProblem(context,
-                (int)appEx.StatusCode,
-                appEx.Title,
-                appEx.Message),
+            NotFoundException ex => BuildProblem(context,
+                StatusCodes.Status404NotFound,
+                "Ресурс не найден",
+                ex.Message),
+
+            NoAvailableSeatsException ex => BuildProblem(context,
+                StatusCodes.Status409Conflict,
+                "No available seats for this event",
+                ex.Message),
 
             _ => BuildProblem(context,
                 StatusCodes.Status500InternalServerError,
@@ -48,8 +53,10 @@ internal class GlobalExceptionHandler : IExceptionHandler
         };
 
     private ProblemDetails BuildProblem(
-        HttpContext context, int statusCode, string title, string detail)
-        => new()
+        HttpContext context,
+        int statusCode,
+        string title,
+        string detail) => new()
         {
             Status = statusCode,
             Title = title,
@@ -62,7 +69,7 @@ internal class GlobalExceptionHandler : IExceptionHandler
         => new(exception.Errors)
         {
             Status = StatusCodes.Status400BadRequest,
-            Title = exception.Title,
+            Title = "Ошибка валидации",
             Detail = exception.Message,
             Instance = context.Request.Path
         };

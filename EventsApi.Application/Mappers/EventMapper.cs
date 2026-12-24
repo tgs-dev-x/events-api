@@ -2,7 +2,7 @@
 using EventsApi.Domain.Entities;
 using Riok.Mapperly.Abstractions;
 
-namespace EventsApi.Mappers;
+namespace EventsApi.Application.Mappers;
 
 [Mapper]
 internal sealed partial class EventMapper

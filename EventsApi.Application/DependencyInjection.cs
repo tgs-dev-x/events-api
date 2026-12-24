@@ -1,6 +1,6 @@
 ﻿using EventsApi.Application.BackgroundServices;
+using EventsApi.Application.Mappers;
 using EventsApi.Application.Services;
-using EventsApi.Mappers;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 

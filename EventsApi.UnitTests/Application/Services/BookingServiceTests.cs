@@ -1,10 +1,10 @@
 ﻿using EventsApi.Application.Data;
 using EventsApi.Application.Data.Repositories;
+using EventsApi.Application.Mappers;
 using EventsApi.Application.Services;
 using EventsApi.Domain.Entities;
 using EventsApi.Domain.Entities.Enums;
 using EventsApi.Domain.Exceptions;
-using EventsApi.Mappers;
 using NSubstitute;
 
 namespace EventsApi.UnitTests.Application.Services;

@@ -5,9 +5,9 @@ using EventsApi.Application.Data.Repositories;
 using EventsApi.Application.Dtos;
 using EventsApi.Application.Extensions;
 using EventsApi.Application.Filtering;
+using EventsApi.Application.Mappers;
 using EventsApi.Domain.Entities;
 using EventsApi.Domain.Exceptions;
-using EventsApi.Mappers;
 using FluentValidation;
 
 namespace EventsApi.Application.Services;

@@ -1,9 +1,9 @@
 ﻿using EventsApi.Application.Data;
 using EventsApi.Application.Data.Repositories;
 using EventsApi.Application.Dtos;
+using EventsApi.Application.Mappers;
 using EventsApi.Domain.Entities;
 using EventsApi.Domain.Exceptions;
-using EventsApi.Mappers;
 
 namespace EventsApi.Application.Services;
 
