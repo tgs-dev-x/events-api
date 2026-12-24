@@ -1,13 +1,16 @@
 # Events API
 
-REST API для управления мероприятиями на ASP.NET Core (.NET 11).
+REST API для управления мероприятиями и бронированиями на ASP.NET Core (.NET 11).
+
+Проект построен по принципам чистой архитектуры (Clean Architecture) 
+с разделением на четыре слоя: Domain, Application, Infrastructure и Presentation.
 
 ## Стек
 
 - .NET 11 / ASP.NET Core Web API
 - Swagger (OpenAPI)
-- Mapperly для маппинга DTO ↔ модель
-- FluentValidation для проверки входных DTO на уровне сервисов
+- Mapperly для маппинга DTO и доменных сущностей
+- FluentValidation для проверки входных DTO на уровне Application
 - xUnit v3 + FluentAssertions + NSubstitute для тестов
 - PostgreSQL + Entity Framework Core (Npgsql)
 - Microsoft Testing Platform (MTP) для запуска тестов
@@ -70,14 +73,14 @@ docker compose down
 Настройка строки подключения через User Secrets:
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=eventapi;Username=postgres;Password=your_password" --project EventsApi
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=eventapi;Username=postgres;Password=your_password" --project EventsApi.Presentation
 ```
 
 Параметры строки подключения должны соответствовать настройкам используемого экземпляра PostgreSQL.
 
 ```bash
 dotnet build
-dotnet run --project EventsApi
+dotnet run --project EventsApi.Presentation
 ```
 
 После запуска Swagger UI доступен по адресу:
@@ -90,25 +93,33 @@ dotnet run --project EventsApi
 
 ### Миграции базы данных
 
-Схема PostgreSQL управляется миграциями EF Core. При запуске приложение автоматически применяет все неприменённые миграции через `MigrateAsync()`.
+Схема PostgreSQL управляется миграциями EF Core.
+Миграции и `AppDbContext` находятся в проекте `EventsApi.Infrastructure`.
 
-Для выполнения команд требуется инструмент `dotnet-ef`. Если он ещё не установлен, его можно установить следующей командой:
+При запуске приложения неприменённые миграции автоматически применяются через `MigrateDatabaseAsync()`.
+
+Для выполнения команд требуется инструмент `dotnet-ef`. Если он ещё не установлен:
 
 ```bash
 dotnet tool install --global dotnet-ef --version 11.0.1
 ```
 
-Пример создания миграции после изменения модели. Команда выполняется из корня репозитория.
+Все команды выполняются из корня репозитория.
+
+Пример создания миграции после изменения модели.
 
 ```bash
-dotnet ef migrations add AddEventIndexes --project EventsApi --output-dir Data/Migrations
+dotnet ef migrations add AddEventIndexes --project EventsApi.Infrastructure --startup-project EventsApi.Presentation --output-dir Data/Migrations
 ```
 
 Ручное применение миграций со строкой подключения из User Secrets:
 
 ```bash
-dotnet ef database update --project EventsApi -- --environment Development
+dotnet ef database update --project EventsApi.Infrastructure --startup-project EventsApi.Presentation -- --environment Development
 ```
+
+- `--project` — проект, содержащий DbContext и миграции.
+- `--startup-project` — запускаемый проект, содержащий конфигурацию приложения.
 
 ## Эндпоинты
 
@@ -116,7 +127,7 @@ dotnet ef database update --project EventsApi -- --environment Development
 
 | Метод  | Путь            | Описание                | Ответы        |
 |--------|-----------------|-------------------------|---------------|
-| GET    | `/events`       | Поиск мероприятий с фильтрацией и пагинацией | 200, 400 |
+| GET    | `/events`       | Поиск мероприятий с фильтрацией, сортировкой и пагинацией | 200, 400 |
 | GET    | `/events/{id}`  | Мероприятие по id       | 200, 404      |
 | POST   | `/events`       | Создать мероприятие     | 201, 400      |
 | PUT    | `/events/{id}`  | Обновить мероприятие    | 204, 400, 404 |
@@ -197,8 +208,8 @@ dotnet ef database update --project EventsApi -- --environment Development
 
 ## Фоновая обработка бронирований
 
-Реализована в `BookingProcessingBackgroundService`,
-зарегистрированном через `AddHostedService`.
+Реализована в слое Application классом `BookingProcessingBackgroundService`,
+зарегистрированным через `AddHostedService` в `AddApplicationServices()`.
 
 Алгоритм:
 
@@ -348,6 +359,8 @@ GET /events?sort=Title:asc&sort=StartAt:desc
 
 ## Валидация
 
+Валидация входных DTO выполняется в слое Application с помощью FluentValidation.
+
 - `title` — обязателен, не более 100 символов;
 - `startAt` — обязателен, передаётся в UTC, например `2026-06-01T18:00:00Z`;
 - `endAt` — обязателен, передаётся в UTC и должен быть позже `startAt`;
@@ -420,17 +433,29 @@ GET /events?sort=Title:asc&sort=StartAt:desc
 ## Хранилище
 
 Мероприятия и бронирования хранятся в PostgreSQL в таблицах `events` и `bookings`.
-Для доступа к данным используются паттерны Repository и Unit of Work:
+
+Для доступа к данным используются паттерны Repository и Unit of Work.
+
+Интерфейсы портов определены в слое Application:
 
 - `IEventRepository` — работа с мероприятиями;
 - `IBookingRepository` — работа с бронированиями;
 - `IUnitOfWork` — сохранение изменений.
 
-Сервисы работают с абстракциями репозиториев и Unit of Work, не обращаясь напрямую к `AppDbContext`.
+Реализации портов находятся в слое Infrastructure:
 
-Реализации репозиториев используют Entity Framework Core. `AppDbContext` реализует интерфейс `IUnitOfWork`.
+- `EventRepository`;
+- `BookingRepository`;
+- `AppDbContext`, реализующий интерфейс `IUnitOfWork`.
 
-Схема базы данных управляется миграциями EF Core. При запуске приложения неприменённые миграции автоматически применяются через `MigrateAsync()`.
+Сервисы Application работают исключительно с абстракциями
+и не зависят напрямую от Entity Framework Core и PostgreSQL.
+
+Инфраструктурные реализации подключаются через DI
+с помощью `AddInfrastructureServices()`.
+
+Схема базы данных управляется миграциями EF Core,
+которые автоматически применяются при запуске приложения.
 
 ## Тесты
 
@@ -442,7 +467,10 @@ GET /events?sort=Title:asc&sort=StartAt:desc
 
 ### Модульные тесты
 
-Проект: `EventsApi.Tests`.
+Проект: `EventsApi.UnitTests`.
+
+Модульные тесты сгруппированы по тестируемым слоям:
+Domain, Application и Presentation.
 
 Для изоляции тестируемых компонентов используется NSubstitute.
 Зависимости сервисов и фонового обработчика подменяются тестовыми реализациями.
@@ -464,7 +492,7 @@ GET /events?sort=Title:asc&sort=StartAt:desc
 
 ### Интеграционные тесты
 
-Проект: `IntegrationTests`.
+Проект: `EventsApi.IntegrationTests`.
 
 Интеграционные тесты проверяют работу репозиториев с реальной базой данных PostgreSQL.
 
@@ -501,36 +529,97 @@ dotnet test
 Запуск только модульных тестов:
 
 ```bash
-dotnet test --project EventsApi.Tests
+dotnet test --project EventsApi.UnitTests
 ```
 
 Запуск только интеграционных тестов:
 
 ```bash
-dotnet test --project IntegrationTests
+dotnet test --project EventsApi.IntegrationTests
 ```
 
 Для запуска всех тестов или только интеграционных тестов необходимо предварительно запустить Docker.
 
 Отдельно устанавливать и настраивать PostgreSQL для интеграционных тестов не требуется.
 
-## Структура проекта
+## Архитектура и структура проекта
 
-- `Controllers/` — REST-эндпоинты
-- `Services/` — бизнес-логика
-- `BackgroundServices/` — фоновые сервисы (обработка `Pending`-броней)
-- `Data/` — `AppDbContext` и Unit of Work
-- `Data/Configurations/` — маппинг сущностей через Fluent API
-- `Data/Repositories/` — интерфейсы и реализации репозиториев
-- `Data/Migrations/` — миграции EF Core
-- `Entities/` — доменные сущности `Event` и `Booking`
-- `Dtos/` — модели запросов и ответов
-- `Filtering/` — критерии поиска и поля сортировки
-- `Common/` — пагинация и сортировка
-- `Mappers/` — маппинг DTO ↔ модель (Mapperly)
-- `Validation/` — валидация DTO
-- `Exceptions/` — исключения
-- `ExceptionHandlers/` — глобальный обработчик ошибок
-- `Extensions/` — регистрация сервисов и Swagger
-- `EventsApi.Tests/` — юнит-тесты
-- `IntegrationTests/` — интеграционные тесты
+Решение разделено на четыре проекта в соответствии с принципами Clean Architecture.
+
+### EventsApi.Domain
+
+Слой предметной области, содержащий доменные сущности и бизнес-правила.
+
+- `Entities/` — доменные сущности `Event` и `Booking`, перечисления.
+- `Exceptions/` — доменные исключения.
+
+Не зависит от других проектов решения и внешних фреймворков.
+
+### EventsApi.Application
+
+Слой бизнес-логики и сценариев использования приложения.
+
+- `Services/` — интерфейсы и реализации бизнес-сервисов.
+- `BackgroundServices/` — фоновые сервисы.
+- `Data/` — интерфейс Unit of Work.
+- `Data/Repositories/` — интерфейсы репозиториев (порты).
+- `Dtos/` — объекты передачи данных.
+- `Filtering/` — критерии фильтрации и поля сортировки.
+- `Common/` — пагинация и сортировка.
+- `Mappers/` — маппинг DTO и доменных сущностей.
+- `Validation/` — валидация DTO.
+- `DependencyInjection.cs` — регистрация зависимостей слоя.
+
+Зависит только от Domain.
+
+### EventsApi.Infrastructure
+
+Слой реализации инфраструктурных портов.
+
+- `Data/AppDbContext.cs` — контекст EF Core и реализация Unit of Work.
+- `Data/Repositories/` — реализации репозиториев.
+- `Data/Configurations/` — конфигурации сущностей через Fluent API.
+- `Data/Migrations/` — миграции EF Core.
+- `Extensions/` — вспомогательные методы работы с запросами и миграциями.
+- `DependencyInjection.cs` — регистрация зависимостей слоя.
+
+Зависит от Application и использует сущности Domain.
+
+### EventsApi.Presentation
+
+Веб-проект ASP.NET Core и точка входа приложения.
+
+- `Controllers/` — REST-эндпоинты.
+- `Common/Sorting/` — парсинг параметров сортировки.
+- `ExceptionHandlers/` — глобальный обработчик исключений.
+- `Extensions/` — настройка Swagger UI.
+- `Program.cs` — конфигурация приложения и Composition Root.
+
+Зависит от Application и Infrastructure.
+Не содержит бизнес-логики.
+
+### Тестовые проекты
+
+- `EventsApi.UnitTests` — модульные тесты.
+- `EventsApi.IntegrationTests` — интеграционные тесты.
+
+### Направление зависимостей
+
+```mermaid
+graph TD
+    Presentation --> Application
+    Presentation --> Infrastructure
+    Infrastructure --> Application
+    Application --> Domain
+```
+
+Стрелки показывают направление прямых зависимостей между проектами.
+
+Application определяет интерфейсы портов,
+реализации которых находятся в Infrastructure.
+Таким образом, бизнес-логика не зависит от конкретных
+технологий хранения данных.
+
+Composition Root находится в `Program.cs` проекта Presentation.
+Регистрация зависимостей выполняется через `AddApplicationServices()`
+и `AddInfrastructureServices()`.
